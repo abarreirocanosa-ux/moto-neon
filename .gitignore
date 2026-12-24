@@ -1,0 +1,12 @@
+node_modules/
+dist/
+test-results/
+.env*
+refs/
+*.blend
+*.blend[0-9]
+*.log
+*.local
+.DS_Store
+
+.vercel

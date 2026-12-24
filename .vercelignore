@@ -1,0 +1,11 @@
+refs/
+test-results/
+*.blend*
+*.log
+.env*
+*.local
+*.md
+*.cmd
+*.py
+*.mjs
+dist/

@@ -1,0 +1,20 @@
+{
+  "dependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/three": "^0.180.0",
+    "three": "^0.180.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node simulation.mjs && node test-circuits.mjs",
+    "test:browser": "node check.mjs"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2"
+  }
+}
