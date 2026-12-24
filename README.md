@@ -23,6 +23,14 @@ Juego local de carreras de motos para navegador. Abre Jugar.cmd en Windows para 
 
 En tablet horizontal, arrastra el joystick de la izquierda para inclinar la moto. La zona central permite pequeñas correcciones y al soltarlo se centra. Mantén GAS o FRENO con el pulgar derecho mientras giras. El navegador debe reconocer el mando mediante Gamepad API. La vibración depende del navegador y del hardware. En el menú puedes activar el audio. Los ajustes y mejores tiempos se guardan en localStorage para el origen del navegador. La dificultad adaptativa cambia entre carreras según tu posición final.
 
+## Modos de juego
+
+- Carrera rápida admite 1, 3 o 5 vueltas, con 21 rivales.
+- Contrarreloj empieza con la moto en marcha. El crono se activa al cruzar la meta. Cada vuelta se divide en tres segmentos de igual longitud. La mejor vuelta sin salidas de pista deja un fantasma local por circuito, fabricante, ambiente y combinación de ayudas. El fantasma carece de colisiones.
+- Fin de semana GP comienza con una vuelta de clasificación en solitario. Los 21 rivales completan sus vueltas simuladas por separado. Una salida de pista invalida tu vuelta. La parrilla se mantiene para el sprint de una vuelta y el GP de 1, 3 o 5 vueltas. La clasificación suma los puntos de ambas carreras y desempata por el resultado del GP. Al volver al menú termina el fin de semana.
+
+Frenada asistida es opcional. En la aproximación a una curva se indican dirección, distancia y velocidad orientativa en el vértice. La barra de agarre estima el esfuerzo combinado de giro, frenada y aceleración. El aviso rojo indica que se ha superado la referencia de adherencia.
+
 ## Dificultad e incidentes
 
 En Carrera rápida abre Rivales. Principiante, Amateur, Avanzado, Profesional y Élite cambian la reacción, el gas, la precisión de frenada y las decisiones de adelantamiento. Adaptativo cambia entre carreras según el resultado. Cada salida utiliza una semilla nueva.
@@ -36,6 +44,7 @@ El resumen de meta cuenta tus contactos, salidas de pista y adelantamientos comp
 - Vite, TypeScript y Three.js. Desarrollo con Node 26 y npm 11. En una instalación limpia, ejecuta npm.cmd ci.
 - npm.cmd run dev inicia el servidor local. Abrir el HTML mediante file no carga los módulos.
 - npm.cmd run build comprueba tipos y genera dist. npm.cmd run preview sirve esa compilación.
+- node check-events.mjs prueba los modos completos en Edge con avance acelerado exclusivo de la prueba.
 - npm.cmd test simula carreras, comprueba la recuperación y verifica la llegada de los 22 participantes en cada circuito.
 - node check.mjs --production verifica el juego publicado sin credenciales. Comprueba el joystick en ambos sentidos, los pedales y la cancelación táctil.
 - npm.cmd run test:browser usa Edge con Playwright sobre dist. Genera capturas en test-results. Simula el tacto y un mando estándar. Para probar en dispositivos reales hace falta servir la compilación por HTTPS con acceso desde esos dispositivos.

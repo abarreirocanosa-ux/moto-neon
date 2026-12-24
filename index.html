@@ -19,8 +19,10 @@
       <h1><span id="venueTitle"></span><span>.</span></h1>
       <p id="venueStats"></p>
       <button class="go" id="start" disabled>CARGANDO…</button>
-      <button disabled>Contrarreloj <small>Próximamente</small></button>
-      <button disabled>Fin de semana GP <small>Próximamente</small></button>
+      <button id="trial" disabled>Contrarreloj <small>Fantasma</small></button>
+      <button id="weekend" disabled>
+        Fin de semana GP <small>3 sesiones</small>
+      </button>
       <button disabled>Multijugador <small>Próximamente</small></button>
     </aside>
     <section id="panel" hidden>
@@ -37,6 +39,7 @@
           <div><b id="trackName"></b><small id="trackInfo"></small></div>
         </div>
       </div>
+      <p id="modeNote" hidden></p>
       <div id="options"></div>
       <button class="go" id="accept">SALIR A PISTA</button
       ><button id="back">Volver</button>
@@ -54,10 +57,13 @@
     </footer>
     <div id="hud" hidden>
       <div id="top">
-        <div><small>POSICIÓN</small><b id="place"></b></div>
+        <div><small id="raceLabel">POSICIÓN</small><b id="place"></b></div>
         <div><small id="lap"></small><b id="time"></b></div>
-        <button id="pause">Ⅱ</button>
+        <button id="pause" aria-label="Pausa">Ⅱ</button>
       </div>
+      <div id="session"></div>
+      <div id="split" hidden></div>
+      <div id="guide" hidden></div>
       <div id="positions"></div>
       <div id="lights"></div>
       <div id="hint"></div>
@@ -65,6 +71,9 @@
       <div id="dial">
         <b id="speed">0</b> KM/H <i id="gear"></i>
         <div id="rpm"></div>
+        <div class="traction">
+          <small>AGARRE</small><span><i id="grip"></i></span>
+        </div>
       </div>
       <div id="pad" hidden>
         <div id="stick" role="group" aria-label="Joystick de dirección">
@@ -83,6 +92,7 @@
       <h2 id="title"></h2>
       <div id="results"></div>
       <button id="resume" class="go">Continuar</button
+      ><button id="restart">Reiniciar sesión</button
       ><button id="exit">Menú principal</button>
     </section>
     <script type="module" src="/main.ts"></script>

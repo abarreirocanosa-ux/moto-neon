@@ -6,16 +6,22 @@ La comprobación de TypeScript y la compilación Vite terminaron sin errores. Vi
 
 | Simulación | Puesto inicial | Dificultad | Pilotos en meta | Velocidad punta del jugador | Inclinación máxima |
 |---|---:|---|---:|---:|---:|
-| Mañana, 1 vuelta | 1 | Principiante | 22 | 252 km/h | 59° |
-| Mediodía, 3 vueltas | 12 | Amateur | 22 | 282 km/h | 59° |
-| Atardecer, 1 vuelta | 22 | Profesional | 22 | 252 km/h | 59° |
-| Lluvia, 5 vueltas | 8 | Adaptativa | 22 | 258 km/h | 49° |
+| Mañana, 1 vuelta | 1 | Principiante | 22 | 251 km/h | 59° |
+| Mediodía, 3 vueltas | 12 | Amateur | 22 | 281 km/h | 59° |
+| Atardecer, 1 vuelta | 22 | Profesional | 22 | 251 km/h | 59° |
+| Lluvia, 5 vueltas | 8 | Adaptativa | 22 | 261 km/h | 49° |
 
 El piloto local de prueba usa entradas calculadas para corregir su trayectoria y frenar. La simulación se ejecuta en Node sin renderizado. La línea central mide aproximadamente 4.005 m. Se verificaron la continuidad en meta y la posibilidad de volver del borde con el acelerador y la dirección.
 
 ## Los 22 circuitos
 
 El comando `npm.cmd test` ejecuta la prueba de Valencia y recorre las 22 sedes del calendario en una sola sesión. En cada pista se verifica el cierre del recorrido, la longitud con un margen de tres metros y la disponibilidad de velocidades de referencia en seco y mojado. Se simula una vuelta con 22 participantes controlados por IA y una semilla fija. Los 484 participantes de estas 22 simulaciones completaron el recorrido. La prueba cubre un ambiente por sede, alternando entre los cuatro disponibles.
+
+## Modos y dificultad
+
+Con la semilla 31 se compara el tiempo medio de los 22 pilotos de IA en Valencia en seco y lluvia, Brno y Silverstone en seco. Se comprueba que los niveles fijos sean progresivamente más rápidos. La simulación también verifica los puntos, el orden de parrilla, los tres parciales y el registro del fantasma. Ejecutar `node test-events.mjs`.
+
+`node check-events.mjs` prueba una vuelta lanzada con frenada asistida, guardado del fantasma, repetición, pausa, reinicio, clasificación, sprint y GP. Acelera el reloj local de simulación y cede el control del piloto a la IA durante las dos carreras. Este atajo se añade al compilar la prueba en memoria y queda fuera de producción.
 
 ## Navegador
 

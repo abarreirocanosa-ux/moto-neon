@@ -18,6 +18,9 @@ const palettes: Record<string, [number, number, number]> = {
   Leather: [0x212126, 0.04, 0.62],
   Rubber: [0x171719, 0, 0.8],
   Lamp: [0xfa1030, 0.2, 0.29],
+  Screen: [0x344c65, 0.42, 0.1],
+  Heat: [0x9b8064, 0.72, 0.26],
+  Slick: [0x28272c, 0.02, 0.65],
 }
 function decal(number: string) {
   const c = document.createElement('canvas')
@@ -43,6 +46,49 @@ function decal(number: string) {
     }),
   )
 }
+const tread = document.createElement('canvas')
+tread.width = 256
+tread.height = 512
+const tc = tread.getContext('2d')!
+let seed = 71
+const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+const wear = tc.createImageData(256, 512)
+for (let x = 0; x < 256; x++) {
+  const track = 3 * random() + 6 * Math.cos(x * 0.26)
+  for (let y = 0; y < 512; y++) {
+    const k = (y * 256 + x) * 4
+    const c =
+      39 + track + random() * 11 - 14 * Math.pow(Math.abs(x - 128) / 128, 1.3)
+    wear.data.set([c, c, c + 2, 255], k)
+  }
+}
+tc.putImageData(wear, 0, 0)
+const tireMap = new T.CanvasTexture(tread)
+tireMap.colorSpace = T.SRGBColorSpace
+tireMap.wrapT = T.RepeatWrapping
+tireMap.anisotropy = 4
+const slick = new T.MeshStandardMaterial({
+  roughness: 0.68,
+  map: tireMap,
+  bumpMap: tireMap,
+  bumpScale: 0.0018,
+})
+function rubber(o: T.Mesh) {
+  if (!o.geometry.attributes.uv) {
+    const a = o.geometry.attributes.position
+    const coords = []
+    const w = o.parent?.name === 'Front' ? 0.064 : 0.104
+    for (let j = 0; j < a.count; j++) {
+      coords.push(
+        0.5 + (0.5 * a.getX(j)) / w,
+        2.4 * a.getY(j) + 2.4 * a.getZ(j),
+      )
+    }
+    o.geometry.setAttribute('uv', new T.Float32BufferAttribute(coords, 2))
+  }
+  o.material = slick
+}
+
 function model(p: RiderProfile, i: number) {
   const key = p.id + '/' + i
   if (cache.has(key)) return cache.get(key)!.clone()
@@ -51,6 +97,7 @@ function model(p: RiderProfile, i: number) {
     paint = p.paint
   const colors: typeof palettes = {
     ...palettes,
+    Trim: [p.trim, 0.24, 0.31],
     Paint: [paint, 0.29, 0.2],
     Flash: [p.flash, 0.22, 0.24],
   }
@@ -67,7 +114,14 @@ function model(p: RiderProfile, i: number) {
       metalness,
       roughness,
       name,
+      emissive: name === 'Lamp' ? 0xe01109 : 0,
+      emissiveIntensity: name === 'Lamp' ? 1.85 : 0,
+      transparent: name === 'Screen',
+      opacity: name === 'Screen' ? 0.64 : 1,
+      depthWrite: name !== 'Screen',
+      side: name === 'Screen' ? T.DoubleSide : T.FrontSide,
     })
+    if (i !== 2 && name === 'Slick') rubber(o)
     if (
       o.parent?.name === 'Frame' &&
       ['Paint', 'Flash', 'Carbon', 'Visor'].includes(name)
@@ -115,18 +169,25 @@ function model(p: RiderProfile, i: number) {
     )
     tag.rotation.set(0.91, Math.PI, 0)
     m.getObjectByName('Frame')!.add(tag)
-    const back = tag.clone()
-    back.position.set(0, 0.267, -0.017)
-    back.scale.setScalar(0.91)
-    back.rotation.set(-0.86, 0, 0)
-    m.getObjectByName('Rider')!.add(back)
   }
   cache.set(key, m)
   return m.clone()
 }
+export function ghostBike(p: RiderProfile) {
+  const base = model(p, 2).children[0] as T.Mesh
+  return new T.Mesh(
+    base.geometry,
+    new T.MeshBasicMaterial({
+      color: 0x61ffef,
+      transparent: true,
+      opacity: 0.31,
+      depthWrite: false,
+    }),
+  )
+}
 export function display(p: RiderProfile) {
   const m = model(p, 0)
-  rig(m)(0, 0, 9, 0)
+  rig(m)(0, 0, 22, 0)
   return m
 }
 function contactShadow() {

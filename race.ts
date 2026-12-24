@@ -1,6 +1,14 @@
 import { makers, profiles } from './season.ts'
 export { makers, profiles }
-import { L, bend, active, circuits, homeTrack, loadLayout } from './track.ts'
+import {
+  L,
+  elevation,
+  bend,
+  active,
+  circuits,
+  homeTrack,
+  loadLayout,
+} from './track.ts'
 export type RiderProfile = (typeof profiles)[number]
 export type BikeSpec = (typeof makers)[number]
 export type ControlInput = {
@@ -25,6 +33,9 @@ export type Config = typeof defaults
 export const clamp = (a: number, b: number, c: number) =>
   Math.max(b, Math.min(c, a))
 export const dt = 1 / 120
+const gradients = () =>
+  Array.from({ length: L }, (_, i) => (elevation(i + 2) - elevation(i - 2)) / 4)
+let slope = gradients()
 let curves = Array.from({ length: L }, (_, i) => bend(i))
 const index = (d: number) => ((Math.floor(d) % L) + L) % L
 function speeds(wet: boolean) {
@@ -49,46 +60,46 @@ export const difficulties = [
   {
     id: 0,
     name: 'Principiante',
-    pace: 0.73,
-    throttle: 0.68,
-    reaction: 0.32,
-    risk: 0.27,
+    pace: 0.834,
+    throttle: 0.82,
+    reaction: 0.235,
+    risk: 0.35,
     mistake: 0.04,
   },
   {
     id: 1,
     name: 'Amateur',
-    pace: 0.84,
-    throttle: 0.82,
-    reaction: 0.24,
-    risk: 0.43,
+    pace: 0.925,
+    throttle: 0.916,
+    reaction: 0.169,
+    risk: 0.53,
     mistake: 0.027,
   },
   {
     id: 4,
     name: 'Avanzado',
-    pace: 0.91,
-    throttle: 0.91,
-    reaction: 0.18,
-    risk: 0.59,
+    pace: 0.99,
+    throttle: 0.982,
+    reaction: 0.12,
+    risk: 0.69,
     mistake: 0.019,
   },
   {
     id: 2,
     name: 'Profesional',
-    pace: 0.966,
-    throttle: 0.97,
-    reaction: 0.13,
-    risk: 0.74,
+    pace: 1.045,
+    throttle: 1,
+    reaction: 0.087,
+    risk: 0.83,
     mistake: 0.012,
   },
   {
     id: 5,
     name: 'Élite',
-    pace: 1,
+    pace: 1.107,
     throttle: 1,
-    reaction: 0.085,
-    risk: 0.87,
+    reaction: 0.056,
+    risk: 0.965,
     mistake: 0.006,
   },
 ]
@@ -100,7 +111,7 @@ export const difficultyNames = [
 function level(c: Config) {
   if (c.difficulty !== 3)
     return difficulties.find((v) => v.id === c.difficulty) ?? difficulties[1]
-  const score = clamp(c.adaptive + 1, 0, 4)
+  const score = clamp(c.adaptive + 1.55, 0.55, 4)
   const low = difficulties[Math.floor(score)],
     high = difficulties[Math.ceil(score)]
   const mix = (key: 'pace' | 'throttle' | 'reaction' | 'risk' | 'mistake') =>
@@ -125,6 +136,7 @@ export function gap(d: number) {
 export function grid(cfg: Config, seed = 1) {
   if (active !== circuits[cfg.venue]) {
     loadLayout(cfg.venue)
+    slope = gradients()
     curves = Array.from({ length: L }, (_, i) => bend(i))
     limits = [speeds(false), speeds(true)]
   }
@@ -143,7 +155,7 @@ export function grid(cfg: Config, seed = 1) {
       v: 0,
       dx: 0,
       lean: 0,
-      delay: local ? 0 : settings.reaction + ((id * 13) % 19) * 0.009,
+      delay: local ? 0 : settings.reaction + ((id * 13) % 19) * 0.005,
       contact: 0,
       lastSeverity: 0,
       impact: 0,
@@ -156,9 +168,12 @@ export function grid(cfg: Config, seed = 1) {
       gear: 1,
       rpm: 0,
       load: 0,
+      throttle: 0,
+      pressure: 0,
+      gripUsage: 0,
       done: 0,
       shiftTime: 0,
-      pace: p.skill * settings.pace,
+      pace: (1 - (1 - p.skill) * (1.12 - 0.69 * settings.risk)) * settings.pace,
       gas: 0,
       brake: 0,
       draft: 0,
@@ -177,6 +192,18 @@ export function grid(cfg: Config, seed = 1) {
   })
 }
 export type Racer = ReturnType<typeof grid>[number]
+export function assistedBrake(
+  r: Racer,
+  cfg: Config & { braking: boolean },
+  input: ControlInput,
+) {
+  if (!cfg.braking || r.blocked || r.v < 6) return
+  const wet = cfg.weather === 3
+  const safe = limit(r.d + Math.max(3, r.v * 0.33), wet) * (wet ? 0.935 : 0.955)
+  const demand = clamp((r.v - safe + 1.6) / 3.2, 0, 1)
+  input.gas *= 1 - demand
+  input.brake = Math.max(input.brake, demand)
+}
 export function order(field: Racer[]) {
   return field.slice().sort((a, b) => b.d - a.d || a.done - b.done)
 }
@@ -189,13 +216,20 @@ function decide(r: Racer, field: Racer[], wet: boolean, t: number) {
   const risk = (p.attack + s.risk) * 0.5
   const k = curves[index(r.d + Math.min(30, r.v * 0.45))]
   const nearCorner = Math.abs(k) > 0.009
-  const future = curves[index(r.d + Math.max(28, r.v * 0.95))]
-  const lane = ((p.id % 3) - 1) * 1.25
-  let target = clamp(k * 200, -3.6, 3.6) + lane * 0.72
-  if (!nearCorner && Math.abs(future) > 0.009)
-    target = -Math.sign(future) * 3.25 + lane
-  if (t < 4.2) target = r.x
-  let desired = limit(r.d + 3 + r.v * s.reaction * 0.25, wet) * r.pace
+  // Look through the turn: set up wide, aim for a later apex and use
+  // the available width on exit. Keep space for other riders in traffic.
+  const lane = ((p.id % 3) - 1) * (1.52 - 0.6 * s.risk)
+  const exit = curves[index(r.d + Math.max(14, r.v * 0.72))]
+  const entry = curves[index(r.d + Math.max(40, r.v * 1.52))]
+  const apex = 0.59 * k + 0.41 * exit
+  let target = clamp(apex * (216 + 62 * s.risk), -4.8, 4.8) + lane * 0.58
+  if (!nearCorner && Math.abs(apex) < 0.006 && Math.abs(entry) > 0.008)
+    target = -Math.sign(entry) * (2.6 + 1.6 * s.risk) + lane * 0.58
+  if (t < 1.6) target = r.x
+  const preview = 3 + r.v * s.reaction * 0.25
+  const reference = limit(r.d + preview, wet)
+  const opening = limit(r.d + preview + r.v * 0.24, wet) - reference
+  let desired = reference * r.pace + clamp(opening, 0, 4) * s.risk
   let safeLeft = -6.55,
     safeRight = 6.55
   let ahead: Racer | undefined,
@@ -243,14 +277,14 @@ function decide(r: Racer, field: Racer[], wet: boolean, t: number) {
   }
   if (ahead && t > 1.45 && !r.off) {
     const closing = r.v - ahead.v
-    const attack = clamp(7 + closing * 0.81 + risk * 6, 7, 23)
+    const attack = clamp(7 + closing * 1.04 + risk * 10, 7, 28)
     if (space < attack && t >= r.passUntil && closing > -0.9) {
       const canLeft = ahead.x > -4.7 && !left,
         canRight = ahead.x < 4.7 && !right
       if (canLeft || canRight) {
         r.passSide =
           canLeft && canRight ? (r.x < ahead.x ? -1 : 1) : canLeft ? -1 : 1
-        r.passUntil = t + 0.82 + risk * 0.61
+        r.passUntil = t + 0.95 + risk * 0.79
       }
     }
     if (t < r.passUntil) target = ahead.x + r.passSide * (2.08 - 0.43 * risk)
@@ -285,10 +319,19 @@ function decide(r: Racer, field: Racer[], wet: boolean, t: number) {
 function ai(r: Racer, field: Racer[], wet: boolean, t: number): ControlInput {
   if (t >= r.decideAt) decide(r, field, wet, t)
   const error = r.desired - r.v
-  const gas = clamp(0.24 + error * 0.19, 0, r.settings.throttle)
-  const brake = clamp(-error * 0.36, 0, 1)
-  r.brake += clamp(brake - r.brake, -dt * 7, dt * 5)
-  r.gas += clamp((r.brake > 0.03 ? 0 : gas) - r.gas, -dt * 7, dt * 3.4)
+  const response = r.settings.risk
+  const gas = clamp(
+    0.27 + error * (0.17 + 0.15 * response) + 0.32 * response,
+    0,
+    r.settings.throttle,
+  )
+  const brake = clamp(-error * (0.36 + 0.22 * response), 0, 1)
+  r.brake += clamp(brake - r.brake, -dt * 10, dt * (5 + 6 * response))
+  r.gas += clamp(
+    (r.brake > 0.03 ? 0 : gas) - r.gas,
+    -dt * 10,
+    dt * (3.4 + 5 * response),
+  )
   return {
     gas: r.gas,
     brake: r.brake > 0.03 ? r.brake : 0,
@@ -420,24 +463,46 @@ export function tick(
       r.shiftTime = 0.115
     }
     r.rpm = clamp(r.v / speeds[r.gear], 0.14, 1)
+    // Combined tyre effort. Build hydraulic pressure and open the
+    // throttle progressively, with quicker release when changing inputs.
+    const brake = clamp(cmd.brake, 0, 1)
+    const gas = brake > 0.02 ? 0 : clamp(cmd.gas, 0, 1)
+    r.throttle += (gas - r.throttle) * dt * (gas > r.throttle ? 12 : 34)
+    r.pressure += (brake - r.pressure) * dt * (brake > r.pressure ? 19 : 31)
+    const lateral = Math.abs(k) * r.v * r.v
     const traction = Math.sqrt(
-      1 - clamp((Math.abs(k) * r.v * r.v) / (grip * 1.45), 0, 0.87) ** 2,
+      1 - clamp(lateral / (grip * 1.23), 0, 0.944) ** 2,
     )
     const power =
       (spec.power * (11.2 + 2.6 * Math.sin(r.rpm * 2.7))) /
       (1 + (r.v / 73) ** 2)
+    const launch = clamp(0.78 + r.v * 0.014, 0.78, 1)
     const drive =
       r.shiftTime > 0 || r.rpm >= 1
         ? 0
-        : (1 - r.impact * 0.91) * cmd.gas * power * (wet ? 0.83 : 1) * traction
+        : (1 - r.impact * 0.91) *
+          r.throttle *
+          power *
+          (wet ? 0.83 : 1) *
+          launch *
+          traction
+    const engineBrake =
+      (1 - r.throttle) *
+      (1 - r.pressure) *
+      Math.min(1, r.v / 8) *
+      (0.65 + r.rpm * 1.7)
     const drag =
       0.0007 * (1 - r.draft * 0.28) * r.v * r.v +
       0.48 +
+      engineBrake +
+      9.81 * slope[index(r.d)] +
       (outside ? Math.min(18, r.v * 0.95) : 0)
     if (r.blocked && Math.sign(r.x) * cmd.steer < -0.12) r.blocked = false
-    const accel =
-      (r.blocked ? -14 : cmd.brake ? -cmd.brake * grip * traction : drive) -
-      drag
+    const longitudinal = drive - r.pressure * grip * traction
+    r.gripUsage = Math.hypot(longitudinal, lateral) / grip
+    // Excess lateral demand scrubs speed on both player and AI tyres.
+    const scrub = clamp((lateral - grip * 1.05) * 0.52, 0, wet ? 12 : 15)
+    const accel = (r.blocked ? -14 : longitudinal) - drag - scrub
     r.load += (clamp(-accel / 16, -0.55, 1) - r.load) * dt * 9
     r.v = clamp(r.v + accel * dt, 0, 92)
     const centrifugal = k * r.v * r.v
@@ -445,15 +510,23 @@ export function tick(
     const drift = bot
       ? 0
       : clamp(centrifugal * (cfg.assist ? 0.19 : 0.39), -7, 7)
+    const centering =
+      !bot && cfg.assist && !outside && !r.contact
+        ? -clamp(r.x * 0.52, -2.5, 2.5) * (1 - Math.abs(cmd.steer))
+        : 0
+    const authority = bot
+      ? 1
+      : clamp(1.13 - r.v * 0.0045 - r.pressure * 0.1, 0.68, 1)
     const desired =
-      cmd.steer * (outside ? 4 : 7.8) * (1 - r.impact * 0.74) -
+      centering +
+      cmd.steer * (outside ? 4 : 7.8 * authority) * (1 - r.impact * 0.74) -
       drift -
       slip * 0.32 +
       r.kick * (wet ? 6 : 4) +
       (t < r.mistakeUntil
         ? r.runWide * Math.min(wet ? 8.3 : 7.6, r.v * 0.38)
         : 0)
-    r.dx += (desired - r.dx) * dt * 5
+    r.dx += (desired - r.dx) * dt * (bot ? 5 : 7.5 - (2.8 * r.v) / 92)
     r.x = clamp(r.x + r.dx * Math.min(1, r.v / 6) * dt, -10, 10)
     if (Math.abs(r.x) > 9.98) {
       r.blocked = !bot && Math.sign(r.x) * cmd.steer >= -0.12
@@ -464,8 +537,14 @@ export function tick(
     const lean = Math.atan(
       (centrifugal + r.dx * Math.min(1, r.v / 10) * 1.65) / 9.81,
     )
-    r.lean += (clamp(lean + r.kick * 0.31, -1.03, 1.03) - r.lean) * dt * 6
-    r.d += r.v * dt
+    const roll = clamp(lean + r.kick * 0.31, -1.03, 1.03) - r.lean
+    const rollRate = wet ? 2.45 : 3.18
+    r.lean += clamp(roll * 7.3, -rollRate, rollRate) * dt
+    // Progress is measured on the centreline. Travelling wide lengthens
+    // a corner, and a lateral change consumes some of the forward velocity.
+    const pathFactor = clamp(1 - k * r.x, 0.86, 1.14)
+    const forward = r.v * Math.cos(Math.atan2(r.dx, r.v + 9))
+    r.d += (forward / pathFactor) * dt
 
     if (r.d >= finish) {
       r.done = t - (r.d - finish) / Math.max(0.01, r.v)

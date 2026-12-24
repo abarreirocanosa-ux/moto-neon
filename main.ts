@@ -1,6 +1,7 @@
 ﻿import * as T from 'three'
 import {
   grid,
+  assistedBrake,
   profiles,
   gap,
   difficultyNames,
@@ -20,15 +21,31 @@ import {
   elevation,
   circuits,
   homeTrack,
+  bend,
   active as track,
 } from './track'
 import { circuit, studio } from './environment'
 import { controls } from './controls'
 import { engine } from './sound'
-import { bike, display, fetchModel } from './bike'
+import {
+  arrange,
+  award,
+  finishField,
+  ghostAt,
+  isSolo,
+  nextStage,
+  qualify,
+  rolling,
+  splitTimer,
+  stages,
+  validRun,
+  type Stage,
+  type Run,
+} from './modes'
+import { bike, display, fetchModel, ghostBike } from './bike'
 const $ = (s: string) => document.getElementById(s)!
 const header = document.querySelector('header')!
-let prefs = { ...defaults, quality: 0, sound: false }
+let prefs = { ...defaults, quality: 0, sound: false, braking: false }
 try {
   Object.assign(prefs, JSON.parse(localStorage.neonV3 || '{}'))
 } catch {}
@@ -75,6 +92,8 @@ function screen(next: string) {
   $('home').hidden = state !== 'home'
   $('hud').hidden = state !== 'race'
   $('overlay').hidden = !['pause', 'results'].includes(state)
+  $('restart').hidden = state !== 'pause'
+  document.body.dataset.screen = state
   ;(document.activeElement as HTMLElement)?.blur()
   if (state !== 'race') motor?.(false, me, field, false)
 }
@@ -118,9 +137,75 @@ function select(n = 0) {
   show.add(preview)
   save()
 }
+let stage: Stage = 'quick'
+let seed = 1
+let timer = splitTimer(1)
+let startingGrid: number[] = []
+let sprintPoints: number[] = []
+let record: Run | null = null
+let echo: T.Mesh | undefined
+const bestKey = () =>
+  [
+    'neonTrial1',
+    cfg.venue,
+    cfg.weather,
+    me.p.brand,
+    Number(cfg.manual),
+    Number(cfg.assist),
+    Number(cfg.braking),
+  ].join('-')
+function openEvent(choice: Stage) {
+  stage = choice
+  panel(false)
+}
+function setupSession() {
+  const solo = isSolo(stage)
+  seed = Math.floor(Math.random() * 4294967296)
+  if (solo || stage === 'sprint') cfg.laps = 1
+  if (solo) cfg.slot = 0
+  else if (stage !== 'quick') cfg.slot = startingGrid.indexOf(cfg.person)
+  else if (cfg.slot < 0) cfg.slot = Math.floor(Math.random() * 22)
+  field = grid(cfg, seed)
+  me = field[cfg.slot]
+  if (solo) field = [rolling(me)]
+  else if (stage !== 'quick') field = arrange(field, startingGrid)
+  if (stage === 'qualifying') {
+    startingGrid = []
+    sprintPoints = []
+  }
+  timer = splitTimer(cfg.laps)
+  record = null
+  if (echo) {
+    echo.removeFromParent()
+    ;(echo.material as T.Material).dispose()
+    echo = undefined
+  }
+  if (stage === 'time') {
+    try {
+      const data = JSON.parse(localStorage.getItem(bestKey()) || 'null')
+      if (validRun(data)) record = data
+    } catch {}
+    if (record) echo = ghostBike(me.p)
+  }
+  $('raceLabel').textContent = solo ? 'SECTOR' : 'POSICIÓN'
+  $('positions').hidden = solo
+  $('split').hidden = !solo
+  $('session').textContent = track.title + ' · ' + stages[stage]
+}
+
 function panel(settings: boolean) {
   screen(settings ? 'settings' : 'config')
-  $('subtitle').textContent = settings ? 'AJUSTES' : 'CARRERA RÁPIDA / 2026'
+  $('subtitle').textContent = settings
+    ? 'AJUSTES'
+    : (stage === 'qualifying'
+        ? 'FIN DE SEMANA GP'
+        : stages[stage].toUpperCase()) + ' / 2026'
+  const noteMode = $('modeNote')
+  noteMode.hidden = settings || stage === 'quick'
+  noteMode.textContent =
+    stage === 'time'
+      ? 'Vuelta lanzada en solitario. Mantente en pista para guardar tu fantasma y batir tu marca.'
+      : 'Clasificación a una vuelta, sprint de una vuelta y carrera. La clasificación fija ambas salidas.'
   $('circuitCard').hidden = settings
   $('options').replaceChildren()
   function choice(
@@ -153,41 +238,45 @@ function panel(settings: boolean) {
       sound()
     })
   } else {
-    choice(
-      'Vueltas',
-      ['1', '3', '5'],
-      [1, 3, 5].indexOf(prefs.laps),
-      (v) => (prefs.laps = [1, 3, 5][v]),
-    )
-    choice(
-      'Salida',
-      ['Primera', 'Intermedia', 'Última', 'Aleatoria'],
-      [0, 11, 21, -1].indexOf(prefs.slot),
-      (v) => (prefs.slot = [0, 11, 21, -1][v]),
-    )
-    choice(
-      'Rivales',
-      difficultyNames,
-      difficultyIds.indexOf(prefs.difficulty),
-      (v) => {
-        prefs.difficulty = difficultyIds[v]
-        explain()
-      },
-    )
-    const note = document.createElement('small')
-    note.id = 'difficultyNote'
-    function explain() {
-      note.textContent = [
-        'Ritmo tranquilo. Frenadas tempranas y más errores.',
-        'Ritmo medio. Adelantamientos con margen.',
-        'Más rebufo y duelos en las frenadas.',
-        'Reacciones rápidas y trazadas precisas.',
-        'Máxima aceleración y frenadas al límite.',
-        'Ajusta el nivel entre carreras según tu posición final.',
-      ][difficultyIds.indexOf(prefs.difficulty)]
+    if (stage !== 'time')
+      choice(
+        stage === 'qualifying' ? 'Vueltas GP' : 'Vueltas',
+        ['1', '3', '5'],
+        [1, 3, 5].indexOf(prefs.laps),
+        (v) => (prefs.laps = [1, 3, 5][v]),
+      )
+    if (stage === 'quick')
+      choice(
+        'Salida',
+        ['Primera', 'Intermedia', 'Última', 'Aleatoria'],
+        [0, 11, 21, -1].indexOf(prefs.slot),
+        (v) => (prefs.slot = [0, 11, 21, -1][v]),
+      )
+    if (stage !== 'time') {
+      choice(
+        'Rivales',
+        difficultyNames,
+        difficultyIds.indexOf(prefs.difficulty),
+        (v) => {
+          prefs.difficulty = difficultyIds[v]
+          explain()
+        },
+      )
+      const note = document.createElement('small')
+      note.id = 'difficultyNote'
+      function explain() {
+        note.textContent = [
+          'Ritmo tranquilo. Frenadas tempranas y más errores.',
+          'Ritmo medio. Adelantamientos con margen.',
+          'Más rebufo y duelos en las frenadas.',
+          'Reacciones rápidas y trazadas precisas.',
+          'Máxima aceleración y frenadas al límite.',
+          'Ajusta el nivel entre carreras según tu posición final.',
+        ][difficultyIds.indexOf(prefs.difficulty)]
+      }
+      explain()
+      $('options').append(note)
     }
-    explain()
-    $('options').append(note)
     choice(
       'Ambiente',
       ['Mañana', 'Mediodía', 'Atardecer', 'Lluvia'],
@@ -207,7 +296,19 @@ function panel(settings: boolean) {
     Number(prefs.manual),
     (v) => (prefs.manual = !!v),
   )
-  $('accept').textContent = settings ? 'Guardar' : 'Salir a pista'
+  choice(
+    'Frenada',
+    ['Manual', 'Asistida'],
+    Number(prefs.braking),
+    (v) => (prefs.braking = !!v),
+  )
+  $('accept').textContent = settings
+    ? 'Guardar'
+    : stage === 'qualifying'
+      ? 'Clasificar'
+      : stage === 'time'
+        ? 'Iniciar vuelta'
+        : 'Salir a pista'
   if (settings) $('accept').focus()
   else venue.focus({ preventScroll: true })
   $('panel').scrollTop = 0
@@ -215,10 +316,9 @@ function panel(settings: boolean) {
 function begin() {
   const change = cfg.venue !== prefs.venue
   cfg = { ...prefs }
-  if (cfg.slot < 0) cfg.slot = Math.floor(Math.random() * 22)
-  field = grid(cfg, Math.floor(Math.random() * 4294967296))
+  setupSession()
+  turns = cornerGuide()
   clearIncidents()
-  me = field[cfg.slot]
   for (const m of models) world.scene.remove(m.group)
   if (!world || change) {
     world?.dispose()
@@ -227,9 +327,10 @@ function begin() {
   }
   models = field.map((r) => bike(r))
   for (const m of models) world.scene.add(m.group)
+  if (echo) world.scene.add(echo)
   world.weather(cfg.weather)
   world.sun.castShadow = grade === 2 && cfg.weather !== 3
-  clock = -3.2 - Math.random() * 1.5
+  clock = isSolo(stage) ? 0 : -3.2 - Math.random() * 1.5
   carry = 0
   finishTime = 0
   $('shifts').hidden = !cfg.manual
@@ -241,21 +342,163 @@ function pause() {
     screen('pause')
     $('status').textContent = track.title.toUpperCase()
     $('title').textContent = 'PAUSA'
-    $('results').innerHTML =
-      '← → Dirección · ↑ Gas · ↓ Freno<br>Q / E Marchas · P Pausa'
+    $('results').replaceChildren()
+    scoreLine(stages[stage], fmt(Math.max(0, clock)))
+    scoreLine('Dirección', cfg.assist ? 'Asistida' : 'Manual')
+    scoreLine('Frenada', cfg.braking ? 'Asistida' : 'Manual')
+    scoreLine('Cambio', cfg.manual ? 'Manual' : 'Automático')
+    const help = document.createElement('p')
+    help.textContent = $('pad').hidden
+      ? '← → Dirección · ↑ Gas · ↓ Freno · Q / E Marchas · P Pausa'
+      : 'Gira con el joystick izquierdo y mantén GAS o FRENO con la derecha.'
+    $('results').append(help)
     $('resume').textContent = 'Continuar'
     $('resume').focus()
   } else if (state === 'pause') screen('race')
   else if (state !== 'home') screen('home')
 }
-const fmt = (n: number) =>
-  Math.floor(n / 60) + ':' + (n % 60).toFixed(2).padStart(5, '0')
+const fmt = (n: number) => {
+  if (!Number.isFinite(n)) return 'Sin tiempo'
+  const units = Math.round(n * 100)
+  return (
+    Math.floor(units / 6000) +
+    ':' +
+    ((units % 6000) / 100).toFixed(2).padStart(5, '0')
+  )
+}
+function scoreLine(label: string, value: string, mine = false) {
+  const row = document.createElement('div')
+  const a = document.createElement('span'),
+    b = document.createElement('b')
+  a.textContent = label
+  b.textContent = value
+  if (mine) row.className = 'mine'
+  row.append(a, b)
+  $('results').append(row)
+}
+function eventResults() {
+  const run = timer.run
+  $('results').replaceChildren()
+  $('status').textContent =
+    stages[stage].toUpperCase() + ' / ' + track.title.toUpperCase()
+  $('resume').textContent =
+    stage === 'time'
+      ? 'Otra vuelta'
+      : stage === 'qualifying'
+        ? 'Disputar sprint'
+        : stage === 'sprint'
+          ? 'Salir al Gran Premio'
+          : 'Repetir fin de semana'
+  if (stage === 'time') {
+    const clean = me.excursions === 0
+    const pb = clean && (!record || run.time < record.time)
+    let stored = false
+    if (pb && validRun(run)) {
+      try {
+        localStorage.setItem(bestKey(), JSON.stringify(run))
+        stored = true
+      } catch {}
+    }
+    $('title').textContent = fmt(run.time)
+    scoreLine(
+      !clean
+        ? 'Fuera de pista · vuelta no válida'
+        : pb
+          ? 'Mejor vuelta'
+          : 'Vuelta válida',
+      pb
+        ? stored
+          ? 'Fantasma guardado'
+          : 'Sin guardar'
+        : record
+          ? signed(run.time - record.time)
+          : '',
+      pb,
+    )
+    run.sectors.forEach((v, i) =>
+      scoreLine(
+        'Sector ' + (i + 1),
+        fmt(v) + (record ? '   ' + signed(v - record.sectors[i]) : ''),
+        !!record && v < record.sectors[i],
+      ),
+    )
+    if (record) scoreLine('Referencia', fmt(record.time))
+  } else if (stage === 'qualifying') {
+    const rivals = qualify(cfg, seed)
+    const lineup = [...rivals, me].sort(
+      (a, b) =>
+        (a === me ? (me.excursions ? Infinity : run.time) : a.done) -
+        (b === me ? (me.excursions ? Infinity : run.time) : b.done),
+    )
+    startingGrid = lineup.map((r) => r.p.id)
+    $('title').textContent = 'Parrilla · P' + (lineup.indexOf(me) + 1)
+    scoreLine(
+      'Tu vuelta',
+      me.excursions ? 'Invalidada · sales último' : fmt(run.time),
+      true,
+    )
+    lineup.forEach((r, i) =>
+      scoreLine(
+        i + 1 + '. ' + r.p.name,
+        r === me ? (me.excursions ? 'Sin tiempo' : fmt(run.time)) : fmt(r.done),
+        r === me,
+      ),
+    )
+  } else {
+    const finishers = finishField(field, cfg, clock),
+      rank = finishers.indexOf(me) + 1
+    const points = award(finishers, stage === 'sprint')
+    $('title').textContent = 'P' + rank + '  ·  ' + fmt(me.done)
+    if (stage === 'sprint') {
+      sprintPoints = points
+      scoreLine(
+        'Salida del GP',
+        'P' + (startingGrid.indexOf(me.p.id) + 1),
+        true,
+      )
+      finishers.forEach((r, i) =>
+        scoreLine(i + 1 + '. ' + r.p.name, points[r.p.id] + ' pts', r === me),
+      )
+    } else {
+      const total = points.map((p, i) => p + sprintPoints[i])
+      const overall = finishers
+        .slice()
+        .sort((a, b) => total[b.p.id] - total[a.p.id])
+      scoreLine(
+        'Sprint + GP · P' + (overall.indexOf(me) + 1),
+        total[me.p.id] + ' puntos',
+        true,
+      )
+      overall.forEach((r, i) =>
+        scoreLine(
+          i + 1 + '. ' + r.p.name,
+          sprintPoints[r.p.id] + ' + ' + points[r.p.id] + ' = ' + total[r.p.id],
+          r === me,
+        ),
+      )
+    }
+  }
+  $('results').scrollTop = 0
+  $('resume').focus()
+}
+function again() {
+  if (state === 'results') {
+    stage = nextStage(stage)
+    begin()
+  } else pause()
+}
+const signed = (value: number) =>
+  (value >= 0 ? '+' : '−') + Math.abs(value).toFixed(2) + ' s'
+
 function result() {
   screen('results')
+  if (stage !== 'quick') return eventResults()
   const sorted = order(field),
     rank = sorted.indexOf(me) + 1
   const key =
-    'neonPace3-' +
+    'neonPace4-' +
+    Number(cfg.braking) +
+    '-' +
     track.title +
     '-' +
     [
@@ -290,6 +533,11 @@ function result() {
     me.excursions +
     ' salidas'
   $('results').replaceChildren(stats)
+  let prev = 0
+  timer.lengths.forEach((v, i) => {
+    scoreLine('Vuelta ' + (i + 1), fmt(v - prev))
+    prev = v
+  })
   sorted.forEach((r, i) => {
     const row = document.createElement('div')
     row.innerHTML =
@@ -307,7 +555,8 @@ function result() {
 }
 $('back').onclick = $('exit').onclick = () => screen('home')
 $('pause').onclick = pause
-$('resume').onclick = () => (state === 'results' ? begin() : pause())
+$('resume').onclick = again
+$('restart').onclick = () => begin()
 $('accept').onclick = () => (state === 'settings' ? screen('home') : begin())
 const map = ($('map') as HTMLCanvasElement).getContext('2d')!
 // Fit each layout independently without stretching its proportions.
@@ -342,7 +591,11 @@ const venue = $('venue') as HTMLSelectElement
 circuits.forEach((c, i) =>
   venue.add(
     new Option(
-      String(i + 1).padStart(2, '0') + ' · ' + c.gp + ' / ' + c.title,
+      String(i + 1).padStart(2, '0') +
+        ' · ' +
+        c.gp +
+        ' / ' +
+        (c.title === c.gp ? 'Cheste' : c.title),
       String(i),
     ),
   ),
@@ -434,10 +687,57 @@ function incidents() {
   }
   if (clock >= alertUntil) alertLine.textContent = ''
 }
+// Scan for braking zones once per circuit, outside the render loop.
+function cornerGuide() {
+  const hints: { d: number; side: number; speed: number }[] = []
+  for (let i = 0; i < L; i += 4) {
+    const k = bend(i)
+    if (Math.abs(k) < 0.008) continue
+    const prev = hints[hints.length - 1],
+      speed = limit(i, cfg.weather === 3)
+    if (prev && i - prev.d < 100 && prev.side === Math.sign(k)) {
+      if (speed < prev.speed) {
+        prev.d = i
+        prev.speed = speed
+      }
+    } else hints.push({ d: i, side: Math.sign(k), speed })
+  }
+  return hints
+}
+let turns: ReturnType<typeof cornerGuide> = []
+function updateGuide() {
+  const node = $('guide')
+  const d = (me.d + L) % L
+  const corner = turns.find((t) => t.d > d) ?? turns[0]
+  if (!corner) return
+  const distance = (corner.d - d + L) % L
+  const show =
+    clock >= 0 &&
+    distance < Math.min(295, Math.max(85, me.v * 4.4)) &&
+    me.d + distance < cfg.laps * L
+  node.hidden = !show
+  if (!show) return
+  const urgent = me.v > limit(me.d + me.v * 0.45, cfg.weather === 3) + 1
+  node.classList.toggle('urgent', urgent)
+  node.textContent =
+    (corner.side > 0 ? '↱ ' : '↰ ') +
+    Math.ceil(distance / 5) * 5 +
+    ' m   ·   ' +
+    Math.round(corner.speed * 3.6) +
+    ' km/h'
+}
 function hud() {
   incidents()
+  updateGuide()
+  $('rpm').classList.toggle('high', me.rpm > 0.9)
+  $('gear').classList.toggle('high', me.rpm > 0.9)
   const wet = cfg.weather === 3
-  $('lights').textContent = clock < 0 ? '● ● ● ● ●' : clock < 0.8 ? '¡YA!' : ''
+  $('lights').textContent =
+    clock < 0
+      ? '● '.repeat(Math.min(5, Math.max(1, Math.floor((clock + 3.3) * 2) + 1)))
+      : clock < 0.8 && !isSolo(stage)
+        ? '¡YA!'
+        : ''
   $('speed').textContent = Math.round(me.v * 3.6).toString()
   $('time').textContent = fmt(Math.max(0, clock))
   $('lap').textContent =
@@ -470,6 +770,31 @@ function hud() {
       }),
     )
   }
+  if (isSolo(stage)) {
+    const current = timer.elapsed(clock)
+    $('place').textContent =
+      'S' + Math.min(3, timer.run.sectors.length + 1) + ' / 3'
+    $('time').textContent = fmt(current)
+    $('lap').textContent =
+      stage === 'qualifying' ? 'CLASIFICACIÓN' : 'CONTRARRELOJ'
+    const split = $('split')
+    split.className = ''
+    if (me.excursions) split.textContent = 'VUELTA NO VÁLIDA'
+    else if (!timer.started()) split.textContent = 'CRUZA LA META'
+    else if (record) {
+      const offset = ghostAt(record, current, me.d).delta
+      split.className = offset < 0 ? 'ahead' : 'behind'
+      split.textContent = signed(offset) + '  ·  ' + fmt(record.time)
+    } else {
+      const times = timer.run.sectors
+      split.textContent = times.length
+        ? 'S' + times.length + '  ' + fmt(times[times.length - 1])
+        : 'VUELTA LANZADA'
+    }
+  }
+  const grip = $('grip')
+  grip.style.width = Math.min(100, me.gripUsage * 100) + '%'
+  grip.classList.toggle('hot', me.gripUsage > 1)
   $('gear').textContent = String(me.gear)
   $('rpm').style.width = me.rpm * 100 + '%'
   $('hint').textContent =
@@ -486,7 +811,9 @@ function hud() {
           : Math.abs(me.x) > 7.95
             ? 'VUELVE A PISTA'
             : me.v > limit(me.d + me.v * 0.45, wet) + 1
-              ? 'FRENA'
+              ? cfg.braking
+                ? 'FRENO ASISTIDO'
+                : 'FRENA'
               : me.v < 1
                 ? 'ACELERA'
                 : me.draft > 0.34
@@ -520,7 +847,12 @@ function drive(delta: number) {
   while (carry >= dt) {
     carry -= dt
     clock += dt
-    if (clock >= 0) tick(field, clock, cfg, control.read())
+    if (clock >= 0) {
+      const input = control.read()
+      assistedBrake(me, cfg, input)
+      tick(field, clock, cfg, input)
+      timer.measure(me, clock)
+    }
     if (me.done) {
       finishTime = me.done
       break
@@ -541,6 +873,19 @@ function drive(delta: number) {
     )
     m.move(r === me ? 0 : Math.max(0.01, near), grade, cfg.weather === 3)
   })
+  if (echo && record) {
+    const t = timer.elapsed(clock),
+      other = ghostAt(record, t, me.d)
+    const distance = other.d - me.d
+    echo.visible =
+      timer.started() && t < record.time && distance > 1.3 && distance < 240
+    if (echo.visible) {
+      echo.position.copy(
+        pos(other.d, other.x, 0.076 * (1 - Math.cos(other.lean))),
+      )
+      echo.rotation.set(0, yaw(other.d), -other.lean, 'YXZ')
+    }
+  }
   const d = me.d,
     x = me.x,
     jitter =
@@ -665,11 +1010,17 @@ async function boot() {
     // Three.js keeps material disposal callbacks on the previous backend.
     // Release that scene before disposing its pipelines. Preserve the running
     // race, rider rigs and camera while rebuilding only track-owned objects.
+    echo?.removeFromParent()
+    if (echo) {
+      ;(echo.material as T.Material).dispose()
+      echo = ghostBike(me.p)
+    }
     for (const model of models) world.scene.remove(model.group)
     world.dispose()
     renderer = gl
     world = circuit()
     for (const model of models) world.scene.add(model.group)
+    if (echo) world.scene.add(echo)
     world.weather(cfg.weather)
     attachRenderer()
     resize()
@@ -679,7 +1030,9 @@ async function boot() {
   $('prev').onclick = () => select(-1)
   $('next').onclick = () => select(1)
   $('settings').onclick = () => panel(true)
-  $('start').onclick = () => panel(false)
+  $('start').onclick = () => openEvent('quick')
+  $('trial').onclick = () => openEvent('time')
+  $('weekend').onclick = () => openEvent('qualifying')
   let auto = innerWidth < 950 ? 1 : 2,
     frames = 0,
     elapsed = 0
@@ -740,7 +1093,8 @@ async function boot() {
   }
   requestAnimationFrame(frame)
   await Promise.all([fetchModel(1), fetchModel(2)])
-  $('start').removeAttribute('disabled')
+  for (const id of ['start', 'trial', 'weekend'])
+    $(id).removeAttribute('disabled')
   $('start').textContent = 'Carrera rápida'
 }
 boot().catch((e) => {

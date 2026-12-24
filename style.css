@@ -629,3 +629,354 @@ h2 {
     display: none;
   }
 }
+:root {
+  --ice: #74ffed;
+  --coral: #ff3157;
+  --glass: #0b1325e8;
+}
+header {
+  z-index: 3;
+}
+#guide {
+  position: absolute;
+  top: calc(4% + clamp(90px, 5vw + 47px, 110px));
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: pre;
+  background: #031525da;
+  border: 1px solid #6afff45e;
+  color: #a8ffef;
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-variant-numeric: tabular-nums;
+}
+#split:not([hidden]) ~ #guide {
+  margin-top: 33px;
+}
+#guide.urgent {
+  background: #bd103c;
+  color: white;
+  border-color: #ffc1bf;
+}
+#rpm {
+  transition: background 0.1s;
+}
+#rpm.high {
+  background: #ff3258;
+}
+#gear.high {
+  background: #ff3258;
+  color: white;
+}
+#panel select {
+  cursor: pointer;
+}
+#panel select:focus-visible,
+#name:focus-visible {
+  outline: 2px solid #63f4e3;
+  outline-offset: 2px;
+}
+#panel #accept {
+  position: static;
+}
+#options label {
+  font-size: 13px;
+}
+#difficultyNote {
+  display: block;
+  letter-spacing: 0;
+  font: 500 12px/1.26 Arial;
+}
+#hint {
+  top: 38%;
+}
+#home .eyebrow {
+  max-width: 95%;
+}
+#trial,
+#weekend {
+  box-shadow: inset 3px 0 #40baad;
+}
+#driver {
+  z-index: 2;
+}
+@media (min-height: 600px) and (max-height: 765px) and (orientation: landscape) {
+  #panel label {
+    margin: 5px 0;
+  }
+  #panel select {
+    padding: 7px;
+  }
+  #panel button {
+    min-height: 40px;
+    padding: 12px;
+  }
+  #panel {
+    padding: 14px 18px;
+  }
+}
+@media (max-height: 560px) {
+  #guide {
+    top: calc(4% + 63px);
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  #hint {
+    top: 43%;
+  }
+  #split:not([hidden]) ~ #guide {
+    margin-top: 24px;
+  }
+}
+@media (max-width: 640px) {
+  #guide {
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+  #split {
+    font-size: 10px;
+  }
+  #top > div {
+    padding: 8px;
+  }
+  #session {
+    max-width: 60vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+#home::before {
+  content: '';
+  position: absolute;
+  inset: -22vh -10vw -22vh -6vw;
+  background: linear-gradient(90deg, #030919cc 5%, #080f1ba8 62%, transparent);
+  pointer-events: none;
+  z-index: -1;
+}
+#home {
+  isolation: isolate;
+}
+#home h1 {
+  letter-spacing: -0.065em;
+}
+#home .eyebrow {
+  line-height: 1.55;
+  border-left: 3px solid var(--coral);
+  padding-left: 9px;
+}
+#home p {
+  font-variant-numeric: tabular-nums;
+}
+#home button,
+#panel button,
+#overlay button {
+  transition:
+    background 0.16s,
+    color 0.16s;
+  min-height: 44px;
+}
+#trial,
+#weekend {
+  background: linear-gradient(110deg, #142139ed, #0a1223dc);
+  border: 1px solid #d6f9ff26;
+  font-size: 15px;
+  padding: 15px;
+}
+#trial small,
+#weekend small {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+  color: var(--ice);
+  margin-top: 3px;
+}
+#home button:enabled:hover,
+#panel button:enabled:hover,
+#overlay button:enabled:hover {
+  color: #020c16;
+  background: #d4ffff;
+}
+#home button:enabled:hover small {
+  color: #082837;
+}
+#start {
+  font-size: 18px;
+  border: 0;
+  background: linear-gradient(110deg, #94fff4, #39e8d1);
+  box-shadow: 0 6px 24px #48fbe61a;
+}
+#home button:last-child {
+  opacity: 0.53;
+}
+#home button:last-child small {
+  font-size: 10px;
+}
+#modeNote,
+#results p {
+  font-size: 12px;
+  line-height: 1.42;
+  letter-spacing: 0;
+  font-weight: 500;
+  margin: 9px 0;
+  color: #d4e0fa;
+}
+#panel,
+#overlay {
+  border-top: 3px solid var(--ice);
+  box-shadow: 0 12px 40px #0005;
+}
+#panel {
+  scrollbar-color: #68efe0 #141c2e;
+  scrollbar-width: thin;
+}
+#panel #accept {
+  position: static;
+  bottom: 0;
+  box-shadow: 0 6px 10px #030816ad;
+  z-index: 1;
+}
+#results span {
+  color: inherit;
+}
+#results b {
+  letter-spacing: 0;
+  font: 700 13px/2 monospace;
+}
+#results .mine {
+  background: #12474388;
+  padding: 0 5px;
+}
+#results .summary {
+  letter-spacing: 0;
+}
+#results {
+  font: 13px/2 Arial;
+}
+#session,
+#split {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-align: center;
+  background: #061426d9;
+  padding: 5px 11px;
+  font-size: 10px;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  border-radius: 4px;
+  color: #d5eeff;
+}
+#session {
+  top: calc(4% + clamp(61px, 5vw + 19px, 81px));
+}
+#split {
+  top: calc(4% + clamp(88px, 5vw + 46px, 108px));
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#split.ahead {
+  background: #006956;
+}
+#split.behind {
+  background: #a32646;
+}
+#dial {
+  border-bottom: 3px solid var(--ice);
+  background: var(--glass);
+  font-variant-numeric: tabular-nums;
+}
+.traction {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 0 0;
+}
+.traction small {
+  font: 700 8px Arial;
+  letter-spacing: 0.065em;
+  color: #e2edfa;
+}
+.traction span {
+  height: 4px;
+  flex: 1;
+  background: #ffffff26;
+  overflow: hidden;
+}
+#dial .traction #grip {
+  background: #6affe9;
+  display: block;
+  height: 4px;
+  padding: 0;
+  transition: width 0.08s;
+}
+#dial .traction #grip.hot {
+  background: var(--coral);
+}
+#top b {
+  font-variant-numeric: tabular-nums;
+}
+#pause {
+  min-height: 44px;
+  min-width: 48px;
+}
+@media (min-aspect-ratio: 1/1) and (min-height: 560px) {
+  #panel {
+    width: clamp(325px, 33vw, 440px);
+    padding: 16px 21px;
+  }
+}
+@media (max-height: 600px) {
+  #trial,
+  #weekend,
+  #home button,
+  #panel button,
+  #overlay button {
+    min-height: 34px;
+    padding: 9px 11px;
+    font-size: 13px;
+  }
+  #panel #accept {
+    position: static;
+  }
+  #session {
+    display: none;
+  }
+  #split {
+    top: calc(4% + 63px);
+    font-size: 11px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #home::before {
+    background: linear-gradient(0deg, #020617 15%, #080f1bba 56%, transparent);
+  }
+  #home button,
+  #trial,
+  #weekend {
+    min-height: 38px;
+    padding: 10px 12px;
+  }
+  #home {
+    max-height: 44dvh;
+    overflow: auto;
+    touch-action: pan-y;
+  }
+  #home * {
+    touch-action: pan-y;
+  }
+  #panel #accept {
+    position: static;
+  }
+  #hud.touch #map {
+    width: 29vw;
+  }
+  #hud.touch #dial {
+    top: 19%;
+  }
+  #session {
+    font-size: 9px;
+  }
+}

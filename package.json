@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node simulation.mjs && node test-circuits.mjs",
+    "test": "node simulation.mjs && node test-circuits.mjs && node test-events.mjs",
     "test:browser": "node check.mjs"
   },
   "devDependencies": {
