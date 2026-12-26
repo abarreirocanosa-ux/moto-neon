@@ -59,6 +59,31 @@ function shell(p: RiderProfile) {
           }
           c.restore()
         }
+        const accent = [
+          '#ffdc2f',
+          '#59f6ec',
+          '#ff603b',
+          '#ffffff',
+          '#b5ff36',
+          '#478cff',
+        ][p.id % 6]
+        for (const s of [-1, 1]) {
+          c.save()
+          c.translate(256, 0)
+          c.scale(s, 1)
+          c.fillStyle = accent
+          c.beginPath()
+          const stagger = 22 * (p.id % 4)
+          c.moveTo(20, 25 + stagger)
+          c.lineTo(156, 51 + stagger)
+          c.lineTo(234, 200 - stagger * 0.5)
+          c.lineTo(124, 76 + stagger)
+          c.lineTo(42, 72 + stagger)
+          c.fill()
+          for (let j = 0; j < 4; j++)
+            c.fillRect(116 + j * 14, 305 - j * 11, 9, 23)
+          c.restore()
+        }
         c.fillStyle = '#111526'
         c.fillRect(0, 331, 512, 64)
         c.font = 'italic 1000 43px Arial'
@@ -329,7 +354,7 @@ export function rig(root: T.Group) {
   return (lean: number, load: number, speed: number, travel: number) => {
     const braking = Math.max(0, load),
       sit = 1 - T.MathUtils.smoothstep(speed, 4, 36)
-    const rise = 0.18 * sit + 0.29 * braking
+    const rise = 0.235 * sit + 0.315 * braking
     body.position.set(
       0.094 * lean,
       0.874 + 0.012 * braking,
@@ -338,22 +363,22 @@ export function rig(root: T.Group) {
     body.rotation.set(rise, lean * 0.068, -lean * 0.17, 'ZXY')
     body.updateMatrix()
     helmet.position
-      .set(0.087 * lean, 0.406 + 0.02 * sit, -0.625)
+      .set(0.078 * lean, 0.424 + 0.016 * sit, -0.613)
       .applyMatrix4(body.matrix)
-    helmet.rotation.set(-rise * 0.38, -lean * 0.5, lean * 0.58)
+    helmet.rotation.set(-rise * 0.76, -lean * 0.5, lean * 0.58)
     helmet.position.y +=
       Math.sin(travel * 0.52) * Math.min(0.004, speed * 0.00009)
     for (const { s, arm, leg } of limbs) {
       const inside = Math.max(0, s * lean)
       arm(
         v.set(0.19 * s, 0.26, -0.438).applyMatrix4(body.matrix),
-        s * (0.55 + inside * 0.33),
-        -1,
-        0.69,
+        s * (0.48 + inside * 0.36),
+        -0.6,
+        1,
       )
       leg(
         v.set(0.131 * s + 0.063 * lean, 0.867, 0.313),
-        s * (0.31 + inside * 2.1),
+        s * (0.57 + inside * 2.1),
         -0.19,
         -1,
       )

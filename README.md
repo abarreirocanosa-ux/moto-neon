@@ -48,11 +48,29 @@ El resumen de meta cuenta tus contactos, salidas de pista y adelantamientos comp
 - npm.cmd test simula carreras, comprueba la recuperación y verifica la llegada de los 22 participantes en cada circuito.
 - node check.mjs --production verifica el juego publicado sin credenciales. Comprueba el joystick en ambos sentidos, los pedales y la cancelación táctil.
 - npm.cmd run test:browser usa Edge con Playwright sobre dist. Genera capturas en test-results. Simula el tacto y un mando estándar. Para probar en dispositivos reales hace falta servir la compilación por HTTPS con acceso desde esos dispositivos.
-- Para regenerar los modelos desde el directorio raíz, ejecuta Blender 5.3 con los argumentos -b --factory-startup --python-exit-code 1 -P model.py. Regenera neon.blend y los tres GLB de public/models. Guarda cualquier edición manual con otro nombre antes de regenerar.
+- `node check-models.mjs` carga los tres niveles de detalle de cada participante y genera una [comparativa de las cinco marcas](docs/motos.jpg).
 - node texture.mjs genera la textura PNG de asfalto. La textura se comprime en disco, sin compresión específica de memoria gráfica.
 - Los 22 trazados proceden de los [datos de eventos de MotoGP](https://api.motogp.pulselive.com/motogp/v1/events?seasonYear=2026). Cada entrada de circuits.ts incluye el enlace a su plano original, la longitud, el número de curvas y una secuencia de puntos desde la marca FL en el sentido de carrera. En Goiânia se han seguido las 14 curvas numeradas del plano. El juego incluye los datos locales y no depende del servicio durante la carrera.
 - La planta se interpola y se ajusta a la longitud publicada. Los cambios de altura son aproximaciones artísticas. Las pistas comparten una anchura jugable de 14 m y modelos de boxes, gradas y barreras. Los colores, la vegetación y el horizonte dependen del entorno. Las gradas y los paneles de frenada se colocan en función de la curvatura.
 - node inspect-track.mjs --all genera primeros planos del piloto y una [vista conjunta de los circuitos](test-results/circuitos.jpg). El botón del estudio permite ver la moto sola o con el piloto. Durante la carrera se animan los brazos, las piernas y el torso en función de la inclinación, la velocidad y la frenada.
+
+## Modelos editables de Blender
+
+Abre [MotoNeon.blend](blender/MotoNeon.blend) con Blender 5.3. La primera moto está delante de la cámara del estudio. Las otras 21 están detrás de la cámara. Usa la tecla Inicio en la vista 3D para encuadrarlas todas. Cada colección se identifica por modelo y dorsal. Dentro de cada una, `Motorcycle` y `Pilot` agrupan por separado la moto y el piloto. Puedes ocultar un grupo desde el explorador de la escena.
+
+[![Vista de estudio de Blender](docs/blender.jpg)](docs/motos.jpg)
+
+Las cinco carrocerías tienen distintas entradas de aire, alerones y colines. Comparten la base mecánica. Los pilotos combinan tres formas de torso y tres cascos. Las mallas comunes están vinculadas entre colecciones. Para editar una sola copia, haz que sus datos de malla sean de usuario único. Los colores y los textos de los dorsales se pueden editar por separado.
+
+El juego usa los tres GLB de `public/models`. Selecciona las piezas de cada participante en `bike.ts`, añade la decoración en `livery.ts` y anima la postura por cinemática inversa en `equipment.ts`. El archivo de estudio contiene los colores base, las marcas y los dorsales. Los acabados completos se ven en el juego.
+
+Para regenerar tanto el estudio como los GLB, modifica `model.py` o `paddock.py` y ejecuta desde la raíz con Node 26 disponible en el PATH.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P model.py
+```
+
+El comando sobrescribe los archivos generados. Guarda las ediciones manuales del estudio con otro nombre. Cambiar solo el archivo de estudio no actualiza los GLB.
 
 ## Arquitectura
 
@@ -61,4 +79,4 @@ El resumen de meta cuenta tus contactos, salidas de pista y adelantamientos comp
 - controls.ts agrupa teclado, punteros y mando. sound.ts sintetiza motores, ambiente y ruido de rodadura mediante Web Audio.
 - main.ts gestiona pantallas, cámara, cronometraje y selección de WebGPU o WebGL 2. El modo automático ajusta la resolución y el detalle si bajan los FPS. Si WebGPU rinde por debajo de 23 FPS en una ventana de al menos 1,8 segundos, intenta continuar en WebGL 2. La selección manual de calidad desactiva este ajuste de rendimiento.
 - Los nombres y dorsales se basan en la [lista de la FIM](https://www.fim-moto.com/fileadmin/user_upload/Documents/2026/FIM_Grand_Prix_World_Championship_-2026_Provisional_entry_list__15_January.pdf?t=1770465622). Se usan los 22 titulares sin invitados ni sustitutos. Los atributos de conducción son parámetros ficticios. Los avatares son originales y genéricos.
-- Las motos se basan en las [decoraciones de 2026](https://www.motorsport.com/motogp/news/this-is-how-every-bike-on-the-2026-motogp-grid-looks/10794598/). La geometría parte de una base mecánica común. livery.ts aplica la decoración del equipo y las variaciones de alerones. El modelo de Blender conserva la base sin rotular, el juego añade las 12 decoraciones al cargar. Son interpretaciones visuales, sin afiliación oficial. Las tres fotos de refs se usan como referencia visual, sin incluirlas en dist. Las fotos originales y el fichero de trabajo de Blender se mantienen fuera del repositorio.
+- Las motos se basan en las [decoraciones de 2026](https://www.motorsport.com/motogp/news/this-is-how-every-bike-on-the-2026-motogp-grid-looks/10794598/). El juego aplica las 12 decoraciones al cargar. Son interpretaciones visuales, sin afiliación oficial. Las tres fotos de refs se usan como referencia visual, sin incluirlas en dist. Las fotos originales se mantienen fuera del repositorio.

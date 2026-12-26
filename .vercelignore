@@ -1,6 +1,9 @@
 refs/
 test-results/
 *.blend*
+blender/
+__pycache__/
+docs/
 *.log
 .env*
 *.local

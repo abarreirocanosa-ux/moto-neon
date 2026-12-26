@@ -71,7 +71,7 @@ try {
   await page.route('https://localhost/**', (route) =>
     route.request().url().endsWith('.png')
       ? route.fulfill({ path: resolve('dist/asphalt.png') })
-      : route.request().url().endsWith('.glb')
+      : new URL(route.request().url()).pathname.endsWith('.glb')
         ? route.fulfill({
             path: resolve(
               'dist/models',

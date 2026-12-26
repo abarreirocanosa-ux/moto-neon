@@ -140,18 +140,69 @@ function atlas(p: RiderProfile) {
             0.26 + 0.03 * j,
           )
       }
-      print(brand.name.toUpperCase(), 0.116, 0.277, 20, 127, '#fff', 0.17)
-      print(p.sponsor, 0.243, 0.53, 34, 155, n === 4 ? '#098448' : '#fff', 0.24)
+      patch(
+        trim,
+        -0.187,
+        0.315,
+        0.274,
+        0.32,
+        0.396,
+        0.455,
+        0.303,
+        0.374,
+        -0.104,
+        0.346,
+      )
+      patch(
+        '#11121c',
+        -0.033,
+        0.388,
+        0.018,
+        0.54,
+        0.326,
+        0.584,
+        0.287,
+        0.479,
+        0.206,
+        0.452,
+      )
+      patch(
+        stripe,
+        -0.096,
+        0.609,
+        0.133,
+        0.724,
+        0.359,
+        0.733,
+        0.287,
+        0.683,
+        0.097,
+        0.649,
+      )
+      print(brand.name.toUpperCase(), 0.102, 0.304, 18, 110, '#fff', 0.17)
+      print(
+        p.sponsor,
+        0.142,
+        0.497,
+        33,
+        119,
+        n === 4 ? '#67eebc' : '#fff',
+        0.18,
+      )
       print(p.number, 0.515, 0.831, 43, 65, '#fff', 0.19)
       print(brand.name.toUpperCase(), 0.075, 0.926, 13, 72, '#fff', 0.105)
       print(p.sponsor, -0.641, 0.901, 13, 87, '#fff', -0.21)
-      print('MOTO   NEON', 0.188, 0.455, 9, 65, '#ffffff', 0.22)
+      print('MOTO  NEON', 0.132, 0.407, 12, 86, '#fff', 0.13)
+      print(p.number, -0.734, 0.935, 18, 37, '#fff', -0.18)
+      print(brand.model, 0.208, 0.36, 13, 99, '#fff', 0.06)
       c.restore()
     }
   })
 }
 export function finishPaint(m: T.Group, p: RiderProfile, hi: boolean) {
   const map = maps.get(p.id) ?? atlas(p)
+  // Blender exports the fairing atlas in glTF UV coordinates.
+  map.flipY = false
   maps.set(p.id, map)
   const paint = new T.MeshPhysicalMaterial({
     map,
@@ -166,55 +217,16 @@ export function finishPaint(m: T.Group, p: RiderProfile, hi: boolean) {
     roughness: 0.34,
   })
   m.traverse((o) => {
-    if (!(o instanceof T.Mesh) || o.parent?.name !== 'Frame') return
+    if (
+      !(o instanceof T.Mesh) ||
+      !['Body', 'Frame'].includes(o.parent?.name ?? '')
+    )
+      return
     const name = o.material.name
     if (name !== 'Paint' && !(name === 'Carbon' && hi)) return
-    const a = o.geometry.attributes.position,
-      uv = []
-    for (let j = 0; j < a.count; j++) {
-      const x = a.getX(j),
-        y = a.getY(j),
-        z = a.getZ(j)
-      if (name === 'Carbon') uv.push((z + x) * 6, y * 6)
-      else
-        uv.push(
-          (x < 0 ? 512 + 465 * z : 1536 - 465 * z) / 2048,
-          (y * 420) / 512,
-        )
-    }
-    o.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     o.material = name === 'Paint' ? paint : carbon
   })
-  const panels = [
-    [0, 0.16, 0.844, 0.77, 0.944],
-    [0.006, 0.105, 0.795, 0.682, 0.934],
-    [-0.018, 0.132, 0.88, 0.746, 0.939],
-    [0.018, 0.151, 0.805, 0.696, 0.93],
-    [0, 0.105, 0.79, 0.702, 0.905],
-  ][p.brand]
-  const [offset, width, top, bottom, tip] = panels
   for (const s of [-1, 1]) {
-    const guard = new T.Mesh(
-      new T.BoxGeometry(width, 0.018, 0.232),
-      new T.MeshStandardMaterial({
-        color: p.trim,
-        roughness: 0.26,
-        metalness: 0.6,
-      }),
-    )
-    guard.position.set(s * (0.226 + offset), bottom, -(tip - 0.208))
-    guard.rotation.set(-0.15, s * (0.25 - p.brand * 0.11), s * 0.09)
-    const cap = new T.Mesh(
-      new T.BoxGeometry(0.012, top - bottom, 0.138),
-      new T.MeshStandardMaterial({ color: p.flash }),
-    )
-    cap.position.set(
-      s * (0.226 + offset + width / 2),
-      0.5 * (bottom + top),
-      -(tip - 0.212),
-    )
-    cap.rotation.x = 0.27
-    m.getObjectByName('Frame')!.add(guard, cap)
     if (hi) {
       for (const [name, x] of [
         ['Front', 0.068],

@@ -5,6 +5,8 @@ test-results/
 refs/
 *.blend
 *.blend[0-9]
+!blender/MotoNeon.blend
+__pycache__/
 *.log
 *.local
 .DS_Store

@@ -113,7 +113,7 @@ $('driver').append(riderToggle)
 function updateDisplay() {
   riderToggle.textContent = showRider ? 'Ver solo moto' : 'Ver con piloto'
   for (const obj of preview.children)
-    if (!['Frame', 'Front', 'Rear', 'Fork'].includes(obj.name))
+    if (!['Frame', 'Body', 'Front', 'Rear', 'Fork'].includes(obj.name))
       obj.visible = showRider
 }
 function select(n = 0) {

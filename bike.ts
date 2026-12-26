@@ -7,7 +7,9 @@ import { type Racer, type RiderProfile } from './race'
 const sources: T.Group[] = []
 const loader = new GLTFLoader()
 export async function fetchModel(i: number) {
-  sources[i] = (await loader.loadAsync('./models/moto' + i + '.glb')).scene
+  sources[i] = (
+    await loader.loadAsync('./models/moto' + i + '.glb?v=grid2')
+  ).scene
 }
 const cache = new Map<string, T.Group>()
 const palettes: Record<string, [number, number, number]> = {
@@ -22,29 +24,71 @@ const palettes: Record<string, [number, number, number]> = {
   Heat: [0x9b8064, 0.72, 0.26],
   Slick: [0x28272c, 0.02, 0.65],
 }
-function decal(number: string) {
-  const c = document.createElement('canvas')
-  c.width = 256
-  c.height = 164
-  const g = c.getContext('2d')!
-  g.font = 'italic 1000 146px Arial'
-  g.lineWidth = 16
-  g.strokeStyle = '#111123'
-  g.textAlign = 'center'
-  g.strokeText(number, 125, 133)
-  g.fillStyle = 'white'
-  g.fillText(number, 125, 133)
-  const map = new T.CanvasTexture(c)
-  map.colorSpace = T.SRGBColorSpace
-  return new T.Mesh(
-    new T.PlaneGeometry(0.2, 0.128),
-    new T.MeshBasicMaterial({
-      map,
-      transparent: true,
-      depthWrite: false,
-      side: T.DoubleSide,
-    }),
-  )
+// The Blender file supplies chassis, suspension, all five body kits and
+// three suit and helmet shapes. Only clone the parts used by this entry.
+function assemble(source: T.Group, p: RiderProfile) {
+  const scene = new T.Group()
+  const pick: Record<string, number> = {
+    Body: p.brand,
+    Rider: (p.id + p.brand) % 3,
+    Helmet: Number(p.number) % 3,
+  }
+  for (const node of source.children) {
+    const variant = /^(Body|Rider|Helmet)(\d+)$/.exec(node.name)
+    if (variant && pick[variant[1]] !== Number(variant[2])) continue
+    const part = node.clone()
+    if (variant) {
+      part.userData.pattern = node.name
+      part.name = variant[1]
+    }
+    scene.add(part)
+  }
+  for (const name of [
+    'Body',
+    'Rider',
+    'Helmet',
+    'Front',
+    'Rear',
+    'Frame',
+    'Fork',
+  ]) {
+    if (!scene.getObjectByName(name))
+      throw new Error('Missing Blender part: ' + name)
+  }
+  return scene
+}
+
+const numbers = new Map<number, T.MeshStandardMaterial>()
+function plate(o: T.Mesh, p: RiderProfile) {
+  if (!numbers.has(p.id)) {
+    const c = document.createElement('canvas')
+    c.width = 384
+    c.height = 512
+    const g = c.getContext('2d')!
+    g.fillStyle = '#' + p.paint.toString(16).padStart(6, '0')
+    g.fillRect(0, 0, 384, 512)
+    g.lineJoin = 'round'
+    g.fillStyle = '#111523'
+    g.fillRect(0, 141, 384, 79)
+    g.textAlign = 'center'
+    g.fillStyle = '#fff'
+    g.font = '900 italic 53px Arial'
+    g.fillText(p.sponsor, 192, 198, 315)
+    g.scale(1, 1.5)
+    g.font = 'italic 1000 185px Arial'
+    g.strokeStyle = '#120f1c'
+    g.lineWidth = 22
+    g.strokeText(p.number, 192, 298, 303)
+    g.fillText(p.number, 192, 298, 303)
+    const map = new T.CanvasTexture(c)
+    map.colorSpace = T.SRGBColorSpace
+    map.anisotropy = 4
+    numbers.set(
+      p.id,
+      new T.MeshStandardMaterial({ map, metalness: 0.06, roughness: 0.45 }),
+    )
+  }
+  o.material = numbers.get(p.id)!
 }
 const tread = document.createElement('canvas')
 tread.width = 256
@@ -92,11 +136,11 @@ function rubber(o: T.Mesh) {
 function model(p: RiderProfile, i: number) {
   const key = p.id + '/' + i
   if (cache.has(key)) return cache.get(key)!.clone()
-  const m = sources[i].clone(),
-    brand = p.brand,
+  const m = assemble(sources[i], p),
     paint = p.paint
   const colors: typeof palettes = {
     ...palettes,
+    Plate: [p.paint, 0.22, 0.29],
     Trim: [p.trim, 0.24, 0.31],
     Paint: [paint, 0.29, 0.2],
     Flash: [p.flash, 0.22, 0.24],
@@ -122,31 +166,17 @@ function model(p: RiderProfile, i: number) {
       side: name === 'Screen' ? T.DoubleSide : T.FrontSide,
     })
     if (i !== 2 && name === 'Slick') rubber(o)
-    if (
-      o.parent?.name === 'Frame' &&
-      ['Paint', 'Flash', 'Carbon', 'Visor'].includes(name)
-    ) {
-      const geo = o.geometry.clone(),
-        a = geo.attributes.position
-      for (let j = 0; j < a.count; j++) {
-        const z = a.getZ(j),
-          y = a.getY(j)
-        if (z < 0 && y > 0.38) {
-          const f = Math.min(1, -z * 2)
-          a.setX(j, a.getX(j) * (1 + [0, 0.09, -0.09, 0.06, -0.035][brand] * f))
-          a.setY(j, y + [0, -0.055, 0.046, -0.024, 0.022][brand] * f * f)
-        }
-      }
-      geo.computeVertexNormals()
-      o.geometry = geo
-    }
+    if (i !== 2 && name === 'Plate') plate(o, p)
     if (i === 2) {
-      const g = o.geometry.toNonIndexed().applyMatrix4(o.matrixWorld)
+      const g = o.geometry.clone().applyMatrix4(o.matrixWorld)
       const c = new T.Color(color),
-        rgb = []
-      for (let j = 0; j < g.attributes.position.count; j++)
-        rgb.push(c.r, c.g, c.b)
-      g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+        rgb = new Uint8Array(g.attributes.position.count * 3)
+      for (let j = 0; j < g.attributes.position.count; j++) {
+        rgb[j * 3] = Math.round(c.r * 255)
+        rgb[j * 3 + 1] = Math.round(c.g * 255)
+        rgb[j * 3 + 2] = Math.round(c.b * 255)
+      }
+      g.setAttribute('color', new T.BufferAttribute(rgb, 3, true))
       merged.push(g)
     }
   })
@@ -161,14 +191,6 @@ function model(p: RiderProfile, i: number) {
   } else {
     equipment(m, p)
     finishPaint(m, p, i === 0)
-    const tag = decal(p.number)
-    tag.position.set(
-      0,
-      0.944 + [0, -0.055, 0.046, -0.024, 0.022][brand],
-      -0.975,
-    )
-    tag.rotation.set(0.91, Math.PI, 0)
-    m.getObjectByName('Frame')!.add(tag)
   }
   cache.set(key, m)
   return m.clone()
@@ -187,7 +209,7 @@ export function ghostBike(p: RiderProfile) {
 }
 export function display(p: RiderProfile) {
   const m = model(p, 0)
-  rig(m)(0, 0, 22, 0)
+  rig(m)(0, 0, 12, 0)
   return m
 }
 function contactShadow() {
@@ -246,9 +268,12 @@ export function bike(r: Racer) {
     if (i === 2) return
     const part = (s: string) => m.getObjectByName(s)!
     for (const n of ['Front', 'Rear']) part(n).rotation.x = -r.d / 0.32
-    const frame = part('Frame')
-    frame.rotation.x = -r.load * 0.052
-    frame.position.y = -r.load * 0.027
+    // The bodywork is mounted to the sprung chassis. The wheels remain on the road.
+    for (const name of ['Frame', 'Body']) {
+      const frame = part(name)
+      frame.rotation.x = -r.load * 0.043
+      frame.position.y = -r.load * 0.021
+    }
     const forks = part('Fork')
     forks.position.y = -Math.max(0, r.load) * 0.014
     forks.rotation.y = -r.dx * 0.012

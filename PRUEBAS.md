@@ -31,6 +31,12 @@ Con Edge sin ventana se comprueban la selección de los 22 circuitos disponibles
 
 Se han comprobado 22 nombres, 22 dorsales únicos, 11 escuderías, cinco fabricantes y 12 combinaciones de equipo y patrocinador. Las dos LCR tienen acabados diferentes. La simulación confirma que se puede seleccionar cualquiera de los titulares. La prueba de navegador recorre las doce decoraciones en el estudio.
 
+## Modelos de Blender
+
+Se abrió `blender/MotoNeon.blend` en Blender 5.3.1 y se comprobaron las 22 colecciones, con 19 piezas de malla cada una. La escena también contiene un plano para recibir las sombras del estudio.
+
+`node check-models.mjs` verifica las cinco carrocerías, tres torsos y tres cascos en cada GLB. En Edge ensambla la parrilla completa y prueba una postura de curva en los tres niveles de detalle. Los máximos visibles por conjunto, incluida la sombra de contacto, fueron 147.286, 44.506 y 8.706 triángulos. La [comparativa](docs/motos.jpg) muestra las vistas lateral, delantera y trasera de cada marca en Three.js.
+
 ## Capturas generadas por check.mjs
 
 - [Modelo y estudio](test-results/WebGLmenu.jpg) y [vista vertical](test-results/WebGLportrait.jpg)
