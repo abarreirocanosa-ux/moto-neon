@@ -170,13 +170,15 @@ function model(p: RiderProfile, i: number) {
     if (i === 2) {
       const g = o.geometry.clone().applyMatrix4(o.matrixWorld)
       const c = new T.Color(color),
-        rgb = new Uint8Array(g.attributes.position.count * 3)
+        // WebGPU reads normalized bytes in groups of four per vertex.
+        rgba = new Uint8Array(g.attributes.position.count * 4)
       for (let j = 0; j < g.attributes.position.count; j++) {
-        rgb[j * 3] = Math.round(c.r * 255)
-        rgb[j * 3 + 1] = Math.round(c.g * 255)
-        rgb[j * 3 + 2] = Math.round(c.b * 255)
+        rgba[j * 4] = Math.round(c.r * 255)
+        rgba[j * 4 + 1] = Math.round(c.g * 255)
+        rgba[j * 4 + 2] = Math.round(c.b * 255)
+        rgba[j * 4 + 3] = 255
       }
-      g.setAttribute('color', new T.BufferAttribute(rgb, 3, true))
+      g.setAttribute('color', new T.BufferAttribute(rgba, 4, true))
       merged.push(g)
     }
   })

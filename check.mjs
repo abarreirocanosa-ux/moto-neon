@@ -207,7 +207,28 @@ try {
       { timeout: 85000 },
     )
     await p.keyboard.up('ArrowUp')
-    await snap('straight')
+    // A working HUD can mask a stalled GPU canvas. On these two daytime
+    // tracks the road and sky fill most of the view, unlike the dark studio.
+    const picture = await snap('straight')
+    const visible = await p.evaluate(async (data) => {
+      const img = new Image()
+      img.src = 'data:image/jpeg;base64,' + data
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = 64
+      canvas.height = 40
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(img, 0, 0, 64, 40)
+      const pixels = ctx.getImageData(0, 0, 64, 40).data
+      let bright = 0
+      for (let i = 0; i < pixels.length; i += 4)
+        if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 210) bright++
+      return bright / (64 * 40)
+    }, picture.toString('base64'))
+    assert(
+      visible > 0.34,
+      'Race canvas not visible on ' + backend + ' (' + visible + ')',
+    )
     await p.keyboard.press('p')
     await p.waitForSelector('#resume')
     await p.click('#exit')
